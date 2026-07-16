@@ -27,3 +27,16 @@ export const createTournament = async (req, res) => {
       .json({ message: "Internal server error", error: error.message });
   }
 };
+
+
+export const register_tournament = (req, res) =>{
+
+    const {tournament, player} = req.params
+
+    try {
+        
+    } catch (error) {
+        
+    }
+
+}
