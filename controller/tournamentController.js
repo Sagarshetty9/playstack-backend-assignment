@@ -115,11 +115,7 @@ export const submitScore = async (req, res) => {
     const prevScore = await Score.findOne({ tournamentId, playerId });
 
     if (prevScore) {
-      await Score.findOneAndUpdate(
-        { tournamentId, playerId },
-        { score },
-        { new: true },
-      );
+      await Score.findOneAndUpdate({ tournamentId, playerId }, { score });
 
       return res.status(200).json({ message: "Score updated successfully" });
     }
