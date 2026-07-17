@@ -1,4 +1,7 @@
 import Tournament from "../model/tournamentSchema.js";
+import Registration from "../model/registrationSchema.js";
+import Player from "../model/playerSchema.js";
+import Score from "../model/scoresSchema.js";
 
 export const createTournament = async (req, res) => {
   const { name, maxPlayers } = req.body;
@@ -28,15 +31,102 @@ export const createTournament = async (req, res) => {
   }
 };
 
+export const tournamentRegistration = async (req, res) => {
+  const { playerId } = req.body;
+  const tournamentId = req.params.id;
 
-export const register_tournament = (req, res) =>{
+  try {
+    const player = await Player.findById(playerId);
 
-    const {tournament, player} = req.params
-
-    try {
-        
-    } catch (error) {
-        
+    if (!player) {
+      return res.status(404).json({ message: "Player not found" });
     }
 
-}
+    const tournament = await Tournament.findById(tournamentId);
+
+    if (!tournament) {
+      return res.status(404).json({ message: "Tournament not found" });
+    }
+
+    const registered = await Registration.findOne({
+      tournamentId,
+      playerId,
+    });
+
+    if (registered) {
+      return res.status(409).json({
+        message: "Player is already registered",
+      });
+    }
+
+    const registeredCount = await Registration.countDocuments({
+      tournamentId,
+    });
+
+    if (registeredCount >= tournament.maxPlayers) {
+      return res.status(400).json({
+        message: "Tournament is full",
+      });
+    }
+
+    const registration = new Registration({ tournamentId, playerId });
+
+    await registration.save();
+
+    return res.status(201).json({
+      message: "Player registered successfully",
+      registration,
+    });
+  } catch (error) {
+    return res
+      .status(500)
+      .json({ message: "Internal server error", error: error.message });
+  }
+};
+
+export const submitScore = async (req, res) => {
+  const tournamentId = req.params.id;
+  const { playerId, score } = req.body;
+
+  try {
+    const registered = await Registration.findOne({
+      tournamentId,
+      playerId,
+    });
+
+    if (!registered) {
+      return res
+        .status(400)
+        .json({ message: "Player is not registered in this tournament" });
+    }
+
+    if (score < 0) {
+      return res.status(400).json({ message: "Score should be higher than 0" });
+    }
+    const prevScore = await Score.findOne({ tournamentId, playerId });
+
+    if (prevScore) {
+      await Score.findOneAndUpdate(
+        { tournamentId, playerId },
+        { score },
+        { new: true },
+      );
+
+      res.status(200).json({ message: "Score updated successfully" });
+    }
+
+    const newScore = new Score({ tournamentId, playerId, score });
+    await newScore.save();
+
+    return res.status(201).json({
+      message: "Score submitted successfully",
+      score: newScore,
+    });
+  } catch (error) {
+    return res
+      .status(500)
+      .json({ message: "Internal server error", error: error.message });
+  }
+};
+
+
