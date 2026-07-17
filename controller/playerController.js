@@ -17,7 +17,7 @@ export const createPlayer = async (req, res) => {
     const newPlayer = new Player({ name, email, country });
     await newPlayer.save();
 
-    res.status(201).json({ message: "Player created successfully", player:newPlayer });
+    return res.status(201).json({ message: "Player created successfully", player:newPlayer });
   } catch (error) {
     return res.status(500).json({ message: "Internal server error", error: error.message });
   }

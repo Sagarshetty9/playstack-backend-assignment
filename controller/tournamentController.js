@@ -20,7 +20,7 @@ export const createTournament = async (req, res) => {
     const newTournament = new Tournament({ name, maxPlayers });
     await newTournament.save();
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Tournament created successfully",
       tournament: newTournament,
     });
@@ -89,6 +89,15 @@ export const submitScore = async (req, res) => {
   const { playerId, score } = req.body;
 
   try {
+    const player = await Player.findById(playerId);
+    if (!player) {
+      return res.status(404).json({ message: "Player not found" });
+    }
+
+    const tournament = await Tournament.findById(tournamentId);
+    if (!tournament) {
+      return res.status(404).json({ message: "Tournament not found" });
+    }
     const registered = await Registration.findOne({
       tournamentId,
       playerId,
@@ -101,7 +110,7 @@ export const submitScore = async (req, res) => {
     }
 
     if (score < 0) {
-      return res.status(400).json({ message: "Score should be higher than 0" });
+      return res.status(400).json({ message: "Score should not be negative" });
     }
     const prevScore = await Score.findOne({ tournamentId, playerId });
 
@@ -112,7 +121,7 @@ export const submitScore = async (req, res) => {
         { new: true },
       );
 
-      res.status(200).json({ message: "Score updated successfully" });
+      return res.status(200).json({ message: "Score updated successfully" });
     }
 
     const newScore = new Score({ tournamentId, playerId, score });
@@ -129,4 +138,62 @@ export const submitScore = async (req, res) => {
   }
 };
 
+export const leaderboard = async (req, res) => {
+  const tournamentId = req.params.id;
 
+  try {
+    const tournament = await Tournament.findById(tournamentId);
+
+    if (!tournament) {
+      return res.status(404).json({
+        message: "Tournament not found",
+      });
+    }
+
+    const topPlayers = await Score.find({ tournamentId }).sort({ score: -1 });
+    return res.status(200).json({
+      message: "Leaderboard fetched successfully",
+      leaderboard: topPlayers,
+    });
+  } catch (error) {
+    return res
+      .status(500)
+      .json({ message: "Internal server error", error: error.message });
+  }
+};
+
+export const playerScore = async (req, res) => {
+  const tournamentId = req.params.id;
+  const playerId = req.params.playerId;
+
+  try {
+    const tournament = await Tournament.findById(tournamentId);
+
+    if (!tournament) {
+      return res.status(404).json({ message: "Tournament not found" });
+    }
+
+    const leaderboard = await Score.find({ tournamentId }).sort({ score: -1 });
+
+    const playerIndex = leaderboard.findIndex(
+      (player) => player.playerId.toString() === playerId,
+    );
+
+    if (playerIndex === -1) {
+      return res.status(404).json({
+        message: "Player score not found",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Player rank fetched successfully",
+      rank: playerIndex + 1,
+      score: leaderboard[playerIndex].score,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Internal server error",
+      error: error.message,
+    });
+  }
+};
